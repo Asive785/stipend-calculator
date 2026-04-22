@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Stipend Calculator</title>
+
+<style>
+  :root {
+    --bg: #ffffff;
+    --card: #ffffff;
+    --surface: #f8f8f8;
+    --border: #e5e5e5;
+    --text: #000000;
+    --muted: #555555;
+    --primary: #15803d;
+    --primary-hover: #166534;
+    --accent: #facc15;
+    --success: #15803d;
+    --danger: #dc2626;
+    --radius: 12px;
+  }
+
+  body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 30px;
+    background: #fff;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 500px;
+  }
+
+  .card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+  }
+
+  input, button {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+
+  button {
+    background: var(--primary);
+    color: white;
+    border: none;
+    cursor: pointer;
+  }
+
+  .status {
+    display: none;
+    padding: 10px;
+    margin-top: 10px;
+  }
+
+  .status.show { display: block; }
+  .success { background: #ecfdf5; }
+  .error { background: #fef2f2; }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <h2>💰 Learner Stipend Calculator</h2>
+
+  <form id="form" class="card">
+
+    <input name="name" placeholder="First Name" required>
+    <input name="surname" placeholder="Surname" required>
+
+    <input name="days_worked" type="number" placeholder="Days Worked" required>
+
+    <button type="submit">Calculate & Submit</button>
+
+    <div id="status" class="status"></div>
+
+  </form>
+
+</div>
+
+<script>
+
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw0vRJuK8aV5BqsHc62khnBy2hECyTaihVFZqHfvSM7h7zNWj9GtVRvowOh7lyv-rwx/exec";
+
+// FIXED VALUES
+const MONTHLY_STIPEND = 3000;
+const WORKING_DAYS = 22;
+const UIF_PERCENT = 0.01;
+
+const form = document.getElementById("form");
+const statusEl = document.getElementById("status");
+
+function showStatus(type, msg) {
+  statusEl.className = "status show " + type;
+  statusEl.innerHTML = msg;
+}
+
+function calculate(daysWorked) {
+
+  const dailyRate = MONTHLY_STIPEND / WORKING_DAYS;
+  const gross = dailyRate * daysWorked;
+  const uif = gross * UIF_PERCENT;
+  const net = gross - uif;
+
+  return {
+    dailyRate: dailyRate.toFixed(2),
+    gross: gross.toFixed(2),
+    uif: uif.toFixed(2),
+    net: net.toFixed(2)
+  };
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const data = {
+    name: form.name.value.trim(),
+    surname: form.surname.value.trim(),
+    days_worked: parseFloat(form.days_worked.value),
+    stipend: MONTHLY_STIPEND,
+    timestamp: new Date().toISOString()
+  };
+
+  if (!data.name || !data.surname || !data.days_worked) {
+    showStatus("error", "Fill all fields");
+    return;
+  }
+
+  if (data.days_worked > WORKING_DAYS) {
+    showStatus("error", "Days worked cannot exceed 22");
+    return;
+  }
+
+  const calc = calculate(data.days_worked);
+
+  data.dailyRate = calc.dailyRate;
+  data.gross = calc.gross;
+  data.uif = calc.uif;
+  data.net = calc.net;
+
+  try {
+
+    await fetch(SCRIPT_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify(data),
+    });
+
+    showStatus(
+      "success",
+      `✅ Submitted<br>
+      Gross: R${calc.gross}<br>
+      UIF (1%): R${calc.uif}<br>
+      <strong>Net Pay: R${calc.net}</strong>`
+    );
+
+    form.reset();
+
+  } catch (err) {
+    showStatus("error", "Submission failed");
+  }
+
+});
+
+</script>
+
+</body>
+</html>
